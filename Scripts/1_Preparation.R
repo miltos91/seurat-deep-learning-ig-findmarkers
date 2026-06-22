@@ -71,6 +71,7 @@ dir.create(save_dir_train_val_test, recursive = TRUE, showWarnings = FALSE)
 #############################################################################################################
 print("Reading Seurat file...")
 seurat_obj <- readRDS(SEURAT_OBJ_PATH)
+seurat_obj <- UpdateSeuratObject(seurat_obj)   # migrate objects saved under older SeuratObject (e.g. VisiumV2 missing 'misc' slot)
 Idents(seurat_obj) <- Grouping
 POP_0_seurat <- subset(seurat_obj, idents = POP_0)
 POP_1_seurat <- subset(seurat_obj, idents = POP_1)

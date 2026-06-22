@@ -282,11 +282,13 @@ p_roc <- pROC::ggroc(roc_obj, legacy.axes = TRUE) +
   geom_abline(slope = 1, intercept = 0, linetype = "dashed") +
   labs(
     title    = sprintf("ROC - %s vs %s", labs[2], labs[1]),
-    subtitle = sprintf("AUC = %.3f | Best thr = %.3f | Sens = %.1f%% | Spec = %.1f%%",
-                       as.numeric(auc_val),
-                       best["threshold"],
-                       100 * best["sensitivity"],
-                       100 * best["specificity"]),
+    subtitle = sprintf(
+      "AUC = %.3f | Best thr = %.3f | Sens = %.1f%% | Spec = %.1f%%",
+      as.numeric(auc_val),
+      as.numeric(best[["threshold"]]),
+      100 * as.numeric(best[["sensitivity"]]),
+      100 * as.numeric(best[["specificity"]])
+    ),
     x = "1 - Specificity (False Positive Rate)",
     y = "Sensitivity (True Positive Rate)"
   ) +
@@ -295,6 +297,7 @@ p_roc <- pROC::ggroc(roc_obj, legacy.axes = TRUE) +
     plot.title    = element_text(hjust = 0.5, face = "bold"),
     plot.subtitle = element_text(hjust = 0.5)
   )
+
 
 print(p_roc)
 

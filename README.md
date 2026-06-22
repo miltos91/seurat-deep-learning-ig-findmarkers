@@ -43,9 +43,8 @@ On Ubuntu:
 sudo apt update
 sudo apt install -y git r-base r-base-dev   # if needed
 
-# Replace REPO_NAME with your repository name (for example: seurat-deep-learning-ig-findmarkers)
-git clone git@github.com:miltos91/REPO_NAME.git
-cd REPO_NAME
+git clone git@github.com:miltos91/seurat-deep-learning-ig-findmarkers.git
+cd seurat-deep-learning-ig-findmarkers
 ```
 
 ### 2) Build Python environment (deep_learn)
@@ -73,7 +72,7 @@ if(length(miss)) install.packages(miss, repos="https://cloud.r-project.org")'
 ## How to use
 
 ### 1) Configure settings.env
-Edit settings.env; it is auto-loaded by the pipeline, so everything becomes an environment variable:
+Edit settings.env: It is auto-loaded by the pipeline, so everything becomes an environment variable:
 - Data paths: Seurat v5 object path, output folders, surfaceome list directory (surfaceome file are included).
 - Populations and filters: the two population labels, thresholds for preparation and plots.
 - Model or training: layers, units, dropout, epochs, batch size, class weights, seed.
@@ -83,13 +82,14 @@ Edit settings.env; it is auto-loaded by the pipeline, so everything becomes an e
 The file contains additional notes inline.
 
 ### 2) Run the full pipeline
-If needed once:
+The pipeline is orchestrated with [Snakemake](https://snakemake.github.io/). If needed once:
 ```bash
-chmod +x run_pipeline.sh
+pip install snakemake        # or: conda install -c bioconda snakemake
 ```
-Then:
+Then, from the repository root:
 ```bash
-./run_pipeline.sh
+snakemake -c1 --forceall     # run the whole pipeline
+snakemake -c1                # resume: run only the stages still missing
 ```
 You will see which interpreters are used, logs in logs/, and outputs in the folders you selected in settings.env.
 
@@ -99,20 +99,19 @@ Outputs (by stage):
 - Analysis/ - IG attributions, gene lists, overlaps, Venn diagrams, evaluation plots
 
 ### Run a single stage (or skip stages)
-- Comment inside the pipeline:
-  Edit run_pipeline.sh and put "#" before stages you want to skip:
-  ```bash
-  # echo ">>> starting R1"  ; "${R_CMD[@]}" "$SCRIPTS_DIR/1_Preparation.R" ...
-  echo ">>> starting PY2" ; "${PY_CMD[@]}"   "$SCRIPTS_DIR/2_Deep_learning.py" ...
-  # echo ">>> starting PY3" ; "${PY_CMD[@]}"   "$SCRIPTS_DIR/3_Importance_IG.py" ...
+- Comment inside the Snakefile:
+  Edit the `STAGES` list in `Snakefile` and put "#" before the scripts you want to skip
+  (1_Preparation.R is commented out by default):
+  ```python
+  STAGES = [
+  #   "1_Preparation.R",
+      "2_Deep_learning.py",
+  #   "3_Importance_IG.py",
+      "4_Accuracy_ROC.R",
+      "5_Genes_analysis.R",
+  ]
   ```
-- Run a script directly:
-  ```bash
-  set -a; source settings.env; set +a
-  Rscript --vanilla Scripts/4_Accuracy_ROC.R
-  python -u Scripts/2_Deep_learning.py
-  ```
-
+  
 ## Complete steps of the pipeline
 
 ### 1) 1_Preparation.R - dataset building
