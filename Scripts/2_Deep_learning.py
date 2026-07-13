@@ -3,15 +3,18 @@
 #########################################################################################################
 print("Initializing packages...")
 
-import os, sys, platform
-os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "1")
+import os, sys
+os.environ.setdefault("1")
 os.environ["KERAS_BACKEND"] = "torch"  # keep Torch backend
-import torch, json
+import json
 import pandas as pd
 import numpy as np
 from sklearn.utils.class_weight import compute_class_weight
 import keras
 from keras import layers, regularizers, callbacks
+
+SEED = int(os.getenv("SEED", 42))
+keras.utils.set_random_seed(SEED)
 
 ##########################################################################################################
 ############# LOCAL parameter setting in case of skipping settings.env ###################################
@@ -74,24 +77,14 @@ feature_cols = [c for c in train_frame.columns if c != TARGET_FEATURE_NAME]
 assert set(feature_cols) == set([c for c in val_frame.columns if c != TARGET_FEATURE_NAME]), "Train/val feature columns do not match"
 assert set(feature_cols) == set([c for c in test_frame.columns if c != TARGET_FEATURE_NAME]), "Train/test feature columns do not match"
 
-# 3) Enforce float for ALL gene columns
-_ = train_frame[feature_cols].apply(pd.to_numeric, errors="raise")
-_ = val_frame[feature_cols].apply(pd.to_numeric, errors="raise")
-_ = test_frame[feature_cols].apply(pd.to_numeric, errors="raise")
-
 # Cast to float32
 X_train  = train_frame[feature_cols].astype("float32").to_numpy(copy=False)
 X_val    = val_frame[feature_cols].astype("float32").to_numpy(copy=False)
 X_test   = test_frame[feature_cols].astype("float32").to_numpy(copy=False)
 
-y_train = train_frame[TARGET_FEATURE_NAME].astype("float32").to_numpy()
-y_val   = val_frame[TARGET_FEATURE_NAME].astype("float32").to_numpy()
-y_test  = test_frame[TARGET_FEATURE_NAME].astype("float32").to_numpy()
-
-# After building, y_train, y_val, and y_test are (float32) as NumPy 2D arrays:
-y_train = y_train.reshape(-1, 1)
-y_val   = y_val.reshape(-1, 1)
-y_test  = y_test.reshape(-1, 1)
+y_train = train_frame[[TARGET_FEATURE_NAME]].astype("float32").to_numpy()
+y_val   = val_frame[[TARGET_FEATURE_NAME]].astype("float32").to_numpy()
+y_test  = test_frame[[TARGET_FEATURE_NAME]].astype("float32").to_numpy()
 
 # more sanity checks
 assert set(np.unique(y_train)).issubset({0.0, 1.0}), "Train population values are not binary"
@@ -158,14 +151,6 @@ reduce_on_plateau = callbacks.ReduceLROnPlateau(
     min_lr=1e-6,
     verbose=1)
 
-# Save weights for every epoch
-ckpt_all = callbacks.ModelCheckpoint(
-    filepath=os.path.join(CHECKPOINT_LOCATION, "epoch{epoch:03d}-val_loss{val_loss:.4f}.weights.h5"),
-    save_weights_only=True, 
-    save_freq="epoch", 
-    monitor="val_loss", 
-    verbose=0)
-
 # keep the BEST checkpoint by val_loss
 ckpt_best = callbacks.ModelCheckpoint(
     filepath=f"{CHECKPOINT_LOCATION}/best.weights.h5",
@@ -214,7 +199,7 @@ history = model.fit(
     class_weight=class_weight if USE_CLASS_WEIGHT else None,
     epochs=EPOCHS,
     batch_size=BATCH,
-    callbacks=[reduce_on_plateau, ckpt_all, ckpt_best, lr_logger, csv_logger, early_stop],
+    callbacks=[reduce_on_plateau, ckpt_best, lr_logger, csv_logger, early_stop],
     verbose=1
 )
 
@@ -245,7 +230,7 @@ probab_on_test = model.predict(X_test, batch_size=512, verbose=1).astype("float3
 
 pred_df = pd.DataFrame(
     {"predicted": probab_on_test,
-     "observed": test_frame["main_label"].astype(int)},
+     "observed": test_frame[TARGET_FEATURE_NAME].astype(int)},
     index=test_frame.index).rename_axis("cell_id").reset_index()
 
 print("Saving predicted probabilities to Results directory...")
